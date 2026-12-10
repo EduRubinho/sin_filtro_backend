@@ -20,13 +20,12 @@ test('álbumes: permisos, subida real, reintento, archivos, edición, borrado, r
  try{
  await admin.connect();await admin.query(`CREATE DATABASE "${name}"`);created=true;
  await pool.query(await readFile(new URL('../../docs/database/schema.sql',import.meta.url),'utf8'));
- await pool.query(await readFile(new URL('../../docs/database/album-photos.sql',import.meta.url),'utf8')); // reejecutable
  await pool.query("INSERT INTO public.users(email,password_hash) VALUES('owner@test.com','hash'),('attended@test.com','hash'),('outsider@test.com','hash')");
- const c=await pool.connect();try{await c.query('BEGIN');await c.query(`INSERT INTO public.activities(organizer_id,category_id,title,location_name,location,starts_at,ends_at,status,album_visibility)
- VALUES(1,1,'Privado','Tacna',ST_SetSRID(ST_MakePoint(-70,-18),4326)::geography,now()-interval '2 hours',now()-interval '1 hour','published','private'),
- (1,1,'Público','Tacna',ST_SetSRID(ST_MakePoint(-70,-18),4326)::geography,now()-interval '2 hours',now()-interval '1 hour','published','public'),
- (1,1,'Cancelado','Tacna',ST_SetSRID(ST_MakePoint(-70,-18),4326)::geography,now()-interval '2 hours',now()-interval '1 hour','cancelled','public'),
- (1,1,'Activo','Tacna',ST_SetSRID(ST_MakePoint(-70,-18),4326)::geography,now()+interval '1 hour',now()+interval '2 hours','published','public')`);
+ const c=await pool.connect();try{await c.query('BEGIN');await c.query(`INSERT INTO public.activities(organizer_id,title,location_name,location,starts_at,ends_at,status,album_visibility)
+ VALUES(1,'Privado','Tacna',ST_SetSRID(ST_MakePoint(-70,-18),4326)::geography,now()-interval '2 hours',now()-interval '1 hour','published','private'),
+ (1,'Público','Tacna',ST_SetSRID(ST_MakePoint(-70,-18),4326)::geography,now()-interval '2 hours',now()-interval '1 hour','published','public'),
+ (1,'Cancelado','Tacna',ST_SetSRID(ST_MakePoint(-70,-18),4326)::geography,now()-interval '2 hours',now()-interval '1 hour','cancelled','public'),
+ (1,'Activo','Tacna',ST_SetSRID(ST_MakePoint(-70,-18),4326)::geography,now()+interval '1 hour',now()+interval '2 hours','published','public')`);
  await c.query('INSERT INTO public.activity_participants(activity_id,user_id) SELECT a.id,u.id FROM public.activities a CROSS JOIN public.users u');
  await c.query("INSERT INTO public.activity_checkin_codes(activity_id,issued_by,pin_hash,expires_at) SELECT id,1,repeat('a',64),now()+interval '1 hour' FROM public.activities");
  await c.query('UPDATE public.activity_participants p SET attendance_validated_at=now(),attendance_code_id=c.id FROM public.activity_checkin_codes c WHERE p.activity_id=c.activity_id AND p.user_id=2');

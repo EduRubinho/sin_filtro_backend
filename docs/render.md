@@ -36,6 +36,6 @@ Por ahora usar la comprobación TCP de Render; no configurar `/health`, porque l
 
 ## Verificar
 
-Tras resolver los requisitos, desplegar manualmente y comprobar `GET /categories`, registro/login, actividad, chat mediante WSS y subida/lectura de fotos. Verificar persistencia de archivos tras reiniciar y límites por IP. Después configurar la URL HTTPS del servicio en el entorno de compilación del mobile; no necesita un alojamiento frontend separado.
+Tras resolver los requisitos, desplegar manualmente y comprobar registro/login, actividad, chat mediante WSS y subida/lectura de fotos. Verificar persistencia de archivos tras reiniciar y límites por IP. Después configurar la URL HTTPS del servicio en el entorno de compilación del mobile; no necesita un alojamiento frontend separado.
 
 Documentación: https://render.com/docs/deploy-node-express-app

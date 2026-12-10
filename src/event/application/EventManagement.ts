@@ -1,10 +1,10 @@
-import { mapSearch } from '../domain/MapActivity.ts';
+import { mapQuery } from '../domain/MapActivity.ts';
 import type { EventRepository } from '../domain/EventRepository.ts';
 import { createEventInput, createPublishedEventInput, eventId, eventPagination, EventNotFoundError } from '../domain/Event.ts';
 export class EventManagement {
   private readonly events: EventRepository;
   constructor(events: EventRepository) { this.events = events; }
-  map(query: Record<string, unknown>, viewerId?: string) { return this.events.findForMap({ ...mapSearch(query), viewerId }); }
+  map(query: Record<string, unknown>, viewerId?: string) { return this.events.findForMap({ ...mapQuery(query), viewerId }); }
   plans(userId: string) { return this.events.findPlans(eventId(userId)); }
   create(input: unknown) { return this.events.create(createEventInput(input)); }
   createPublished(organizerId: string, input: unknown) { return this.events.create(createPublishedEventInput(input, organizerId)); }

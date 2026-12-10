@@ -10,9 +10,12 @@ import { PostgresChatRepository } from '../../event/infrastructure/PostgresChatR
 import { ActivityAttendance } from '../../event/application/ActivityAttendance.ts';
 import { PostgresAttendanceRepository } from '../../event/infrastructure/PostgresAttendanceRepository.ts';
 import { AttendancePin } from '../../event/infrastructure/AttendancePin.ts';
+import { ActivityImages } from '../../event/application/ActivityImages.ts';
+import { PostgresActivityImageRepository } from '../../event/infrastructure/PostgresActivityImageRepository.ts';
+import { OrganizerReviews } from '../../event/application/OrganizerReviews.ts';
+import { PostgresReviewRepository } from '../../event/infrastructure/PostgresReviewRepository.ts';
 import { UserRegister } from '../../user/application/UserRegister.ts';
 import { UserUpdateProfile } from '../../user/application/UserUpdateProfile.ts';
-import { UserGetCategories } from '../../user/application/UserGetCategories.ts';
 import { UserLogin } from '../../user/application/UserLogin.ts';
 import { UserGetCurrent } from '../../user/application/UserGetCurrent.ts';
 import { UserLogout } from '../../user/application/UserLogout.ts';
@@ -37,7 +40,6 @@ export class ServiceContainer {
   readonly user: {
     register: UserRegister;
     updateProfile: UserUpdateProfile;
-    categories: UserGetCategories;
     login: UserLogin;
     getCurrent: UserGetCurrent;
     logout: UserLogout;
@@ -53,7 +55,6 @@ export class ServiceContainer {
     this.user = {
       register: new UserRegister(users, passwords, sessions),
       updateProfile: new UserUpdateProfile(users, sessions),
-      categories: new UserGetCategories(users),
       login: new UserLogin(users, passwords, sessions),
       getCurrent: new UserGetCurrent(users, sessions),
       logout: new UserLogout(sessions),
@@ -77,8 +78,12 @@ export async function createServiceContainer(config: AppConfig) {
     const events = new EventManagement(new PostgresEventRepository(pool));
     const chats = new ActivityChat(new PostgresChatRepository(pool));
     const attendance = new ActivityAttendance(new PostgresAttendanceRepository(pool, new AttendancePin(config.attendancePinSecret)));
-    const albums = new Albums(new PostgresAlbumRepository(pool), createPhotoStorage(), new SharpImages());
-    return { container, events, chats, attendance, albums, close: () => pool.end() };
+    const storage = createPhotoStorage(), sharpImages = new SharpImages();
+    const albums = new Albums(new PostgresAlbumRepository(pool), storage, sharpImages);
+    // Mismo almacenamiento privado, tablas separadas: las imágenes de presentación nunca son fotos del álbum.
+    const activityImages = new ActivityImages(new PostgresActivityImageRepository(pool), storage, sharpImages);
+    const reviews = new OrganizerReviews(new PostgresReviewRepository(pool));
+    return { container, events, chats, attendance, albums, activityImages, reviews, close: () => pool.end() };
   } catch (error) {
     await pool.end();
     throw error;

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createEventInput, createPublishedEventInput, patchEventInput, patchOwnedEventInput, eventPagination, eventId, type Event } from '../../src/event/domain/Event.ts';
 const now = Date.parse('2026-01-01T00:00:00Z');
-const body = { organizerId: '2', categoryId: '1', title: 'Vóley', locationName: 'Parque', latitude: -12.04, longitude: -77.03,
+const body = { organizerId: '2', title: 'Vóley', locationName: 'Parque', latitude: -12.04, longitude: -77.03,
   startsAt: '2026-02-01T17:00:00-05:00', endsAt: '2026-02-01T19:00:00-05:00' };
 const event: Event = { ...createEventInput(body, now), id: '1', createdAt: new Date(now).toISOString(), updatedAt: new Date(now).toISOString(), completedAt: null };
 test('la privacidad se elige en borrador y queda fija al publicar, incluso para administrador', () => {

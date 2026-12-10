@@ -6,10 +6,12 @@ export const eventStatuses = ['draft', 'published', 'cancelled', 'completed'] as
 export type EventStatus = typeof eventStatuses[number];
 export interface EventInput {
   albumVisibility: 'public' | 'private';
-  organizerId: string; categoryId: string; title: string; description: string;
-  locationName: string; address: string | null; meetingDetails: string | null;
+  organizerId: string; title: string; description: string;
+  // Nombre breve del lugar; la ubicación exacta son las coordenadas elegidas en el mapa.
+  locationName: string;
   latitude: number; longitude: number; startsAt: string; endsAt: string;
-  timeZone: string; price: number; currency: string; capacity: number | null; status: EventStatus;
+  // Precio siempre en soles (PEN); 0 significa «Gratis».
+  timeZone: string; price: number; capacity: number | null; status: EventStatus;
 }
 export interface Event extends EventInput {
   id: string; completedAt: string | null; createdAt: string; updatedAt: string;
@@ -17,9 +19,13 @@ export interface Event extends EventInput {
 export interface ActivityParticipant {
   id: string; displayName: string; joinedAt: string;
 }
+/** Imagen pública de presentación; la primera es la principal. Las rutas no requieren sesión. */
+export interface ActivityImage { id: string; url: string; thumbUrl: string; width: number; height: number }
 export interface ActivityDetail extends Event {
   album: { enabled: boolean; canView: boolean; canUpload: boolean };
-  categoryName: string;
+  images: ActivityImage[];
+  chat: { available: boolean; readOnly: boolean; unreadCount: number };
+  review: { canReview: boolean; mine: { rating: number; comment: string | null } | null };
   organizer: { id: string; displayName: string };
   participants: ActivityParticipant[];
   participantCount: number;
@@ -36,8 +42,8 @@ export function eventId(value: unknown): string {
   }
   return value;
 }
-const fields = ['albumVisibility', 'organizerId', 'categoryId', 'title', 'description', 'locationName', 'address', 'meetingDetails',
-  'latitude', 'longitude', 'startsAt', 'endsAt', 'timeZone', 'price', 'currency', 'capacity', 'status'];
+const fields = ['albumVisibility', 'organizerId', 'title', 'description', 'locationName',
+  'latitude', 'longitude', 'startsAt', 'endsAt', 'timeZone', 'price', 'capacity', 'status'];
 function body(input: unknown): Record<string, unknown> {
   if (!input || typeof input !== 'object' || Array.isArray(input) || !Object.keys(input).length ||
     Object.keys(input).some(key => !fields.includes(key))) throw new InvalidArgumentError('Campos de evento inválidos.');
@@ -71,19 +77,15 @@ function validate(input: Record<string, unknown>): EventInput {
   if (typeof price !== 'number' || !Number.isFinite(price) || price < 0 || price > 99999999.99 || Math.abs(price * 100 - Math.round(price * 100)) > 0.00001) {
     throw new InvalidArgumentError('price debe ser un número no negativo con hasta dos decimales.');
   }
-  const currency = text(v.currency, 'currency', 3);
-  if (!/^[A-Z]{3}$/.test(currency)) throw new InvalidArgumentError('currency debe tener tres letras mayúsculas.');
   const capacity = v.capacity;
   if (capacity !== null && (typeof capacity !== 'number' || !Number.isInteger(capacity) || capacity < 1 || capacity > 2147483647)) throw new InvalidArgumentError('capacity debe ser un entero positivo o null.');
   if (!eventStatuses.includes(v.status as EventStatus)) throw new InvalidArgumentError('Estado de evento inválido.');
-  return { albumVisibility: v.albumVisibility as 'public' | 'private', organizerId: eventId(v.organizerId), categoryId: eventId(v.categoryId), title: text(v.title, 'title', 140),
+  return { albumVisibility: v.albumVisibility as 'public' | 'private', organizerId: eventId(v.organizerId), title: text(v.title, 'title', 140),
     description: text(v.description, 'description', 4000, true), locationName: text(v.locationName, 'locationName', 160),
-    address: v.address === null ? null : text(v.address, 'address', 500, true),
-    meetingDetails: v.meetingDetails === null ? null : text(v.meetingDetails, 'meetingDetails', 250, true),
-    latitude, longitude, startsAt, endsAt, timeZone, price, currency, capacity: capacity as number | null, status: v.status as EventStatus };
+    latitude, longitude, startsAt, endsAt, timeZone, price, capacity: capacity as number | null, status: v.status as EventStatus };
 }
 export function createEventInput(input: unknown, now = Date.now()): EventInput {
-  const v = validate({ albumVisibility: 'private', description: '', address: null, meetingDetails: null, timeZone: 'America/Lima', price: 0, currency: 'PEN', capacity: null, status: 'draft', ...body(input) });
+  const v = validate({ albumVisibility: 'private', description: '', timeZone: 'America/Lima', price: 0, capacity: null, status: 'draft', ...body(input) });
   if (!['draft', 'published'].includes(v.status)) throw new InvalidArgumentError('Un evento nuevo debe estar en draft o published.');
   if (Date.parse(v.startsAt) <= now) throw new InvalidArgumentError('El evento debe empezar en el futuro.');
   return v;
@@ -104,7 +106,7 @@ export function patchEventInput(current: Event, input: unknown, now = Date.now()
   if (current.status === 'published' && v.status === 'draft') throw new ConflictError('Un evento publicado no puede volver a borrador.');
   if (v.status === 'completed' && (current.status === 'draft' || Date.parse(current.startsAt) > now)) throw new ConflictError('Solo se puede finalizar un evento publicado que ya comenzó.');
   if (Date.parse(current.startsAt) <= now || ['cancelled', 'completed'].includes(current.status)) {
-    for (const key of ['startsAt', 'endsAt', 'latitude', 'longitude', 'locationName', 'address', 'meetingDetails'] as const) {
+    for (const key of ['startsAt', 'endsAt', 'latitude', 'longitude', 'locationName'] as const) {
       if (v[key] !== current[key]) throw new ConflictError('El lugar y horario quedan fijos después del inicio o cierre.');
     }
   } else if (Date.parse(v.startsAt) <= now) throw new InvalidArgumentError('El inicio debe permanecer en el futuro.');

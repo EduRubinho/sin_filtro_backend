@@ -19,7 +19,6 @@ export interface UserRecord extends UserPrimitives {
   status?: string;
   displayName?: string | null;
   bio?: string | null;
-  interestIds?: string[];
   onboardingCompletedAt?: string | Date | null;
   passwordHash: string;
   createdAt: string | Date;
@@ -40,7 +39,7 @@ export class User {
     if (!['active', 'suspended', 'deleted'].includes(status)) throw new InvalidArgumentError('Estado inválido.');
     this.status = status as typeof this.status;
     this.profile = { displayName: attributes.displayName ?? null, bio: attributes.bio ?? '',
-      interestIds: [...(attributes.interestIds ?? [])], completed: !!attributes.onboardingCompletedAt };
+      completed: !!attributes.onboardingCompletedAt };
     this.id = id;
     this.email = email;
     this.passwordHash = passwordHash;
@@ -57,7 +56,7 @@ export class User {
   }
 
   toAuth(): AuthUser {
-    return { ...this.toPrimitives(), role: this.role.value, profile: { ...this.profile, interestIds: [...this.profile.interestIds] } };
+    return { ...this.toPrimitives(), role: this.role.value, profile: { ...this.profile } };
   }
 
   toJSON(): UserPrimitives {

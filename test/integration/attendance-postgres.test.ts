@@ -22,14 +22,13 @@ test('asistencia real: permisos, horarios, PIN compartido, rotación, revocació
     await pool.query(`INSERT INTO public.users(email,password_hash,role) VALUES
       ('owner@test.com','hash','user'),('one@test.com','hash','user'),('two@test.com','hash','user'),
       ('outsider@test.com','hash','user'),('admin@test.com','hash','admin')`);
-    const category = (await pool.query('SELECT id FROM public.categories LIMIT 1')).rows[0].id;
     const client = await pool.connect();
     let id: string;
     try {
       await client.query('BEGIN');
-      id = (await client.query(`INSERT INTO public.activities(organizer_id,category_id,title,location_name,location,starts_at,ends_at,status)
-        VALUES(1,$1,'Prueba asistencia','Tacna',ST_SetSRID(ST_MakePoint(-70,-18),4326)::geography,
-        clock_timestamp()+interval '5 minutes',clock_timestamp()+interval '1 hour','published') RETURNING id::text`, [category])).rows[0].id;
+      id = (await client.query(`INSERT INTO public.activities(organizer_id,title,location_name,location,starts_at,ends_at,status)
+        VALUES(1,'Prueba asistencia','Tacna',ST_SetSRID(ST_MakePoint(-70,-18),4326)::geography,
+        clock_timestamp()+interval '5 minutes',clock_timestamp()+interval '1 hour','published') RETURNING id::text`)).rows[0].id;
       await client.query('INSERT INTO public.activity_participants(activity_id,user_id) VALUES($1,1),($1,2),($1,3),($1,5)', [id]);
       await client.query('COMMIT');
     } finally { client.release(); }
@@ -99,7 +98,7 @@ test('asistencia real: permisos, horarios, PIN compartido, rotación, revocació
     assert.equal((await attendance.info(id, '1')).open, false);
     await pool.query("UPDATE public.activities SET status='published',ends_at=clock_timestamp()-interval '1 second' WHERE id=$1", [id]);
     await rejected(attendance.validate(id, '3', { pin: fourth.pin }), 'CONFLICT');
-    assert.equal((await events.findForMap({ ...search, phase: 'active', viewerId: '2' })).activities.length, 0);
+    assert.equal((await events.findForMap({ phase: 'active', bounds: { south: -18.1, west: -70.1, north: -17.9, east: -69.9 }, viewerId: '2' })).activities.length, 0);
     assert.equal((await events.findForMap({ ...search, viewerId: '4' })).activities.length, 0);
     assert.equal((await events.findForMap({ ...search, viewerId: '3' })).activities.length, 0); // inscrito sin asistencia
     assert.equal((await events.findForMap({ ...search, viewerId: '2' })).activities[0].phase, 'finished');
@@ -114,7 +113,7 @@ test('asistencia real: permisos, horarios, PIN compartido, rotación, revocació
     await pool.query('UPDATE public.albums SET deleted_at=clock_timestamp() WHERE activity_id=$1', [id]);
     assert.equal((await events.findForMap({ ...search, viewerId: '2' })).activities.length, 0);
     assert.equal((await events.findDetail(id, '2'))?.album.enabled, false);
-    const publicEvent = await events.create(createEventInput({ organizerId: '1', categoryId: String(category), title: 'Público',
+    const publicEvent = await events.create(createEventInput({ organizerId: '1', title: 'Público',
       locationName: 'Tacna', latitude: -18, longitude: -70, albumVisibility: 'public', status: 'published',
       startsAt: new Date(Date.now()+3600000).toISOString(), endsAt: new Date(Date.now()+7200000).toISOString() }));
     await assert.rejects(pool.query(`INSERT INTO public.albums(activity_id,created_by,title,visibility)

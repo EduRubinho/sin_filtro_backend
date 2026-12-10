@@ -27,7 +27,7 @@ Preparación inicial: en pgAdmin selecciona tu base nueva y vacía, abre Query T
 
 Crear cuenta desde mobile: correo válido de cualquier dominio y contraseña de 8–64 caracteres. Siempre crea `role=user`; la API no acepta elegir rol. El mismo login devuelve `user.role` y `user.profile`.
 
-- **Usuario:** completa nombre (1–80 caracteres), biografía opcional (hasta 500) y al menos dos intereses activos; después entra al mapa. Puede editar su perfil.
+- **Usuario:** completa nombre (1–80 caracteres), y biografía opcional (hasta 500); después entra al mapa. Puede editar su perfil.
 - **Administrador:** entra al panel móvil de gestión de usuarios y eventos. Para asignarlo a una cuenta activa existente, ejecutar desde `backend`:
 
 ```sh
@@ -46,7 +46,12 @@ Las rutas protegidas requieren `Authorization: Bearer <token>`.
 | --- | --- |
 | `POST /auth/register` | Público: `{email, password}` → sesión, rol `user` y perfil pendiente. |
 | `POST /auth/login` | Público: `{email, password}` → sesión y rol real de la cuenta. |
-| `GET /activities/map?lat=-12.04&lng=-77.03&radiusMeters=5000` | Sesión activa: actividades publicadas, no eliminadas y no finalizadas, dentro del radio. |
+| `GET /activities/map?south=…&west=…&north=…&east=…` | Sesión activa: activas dentro del área visible del mapa, sin radio fijo (hasta 200 + `hasMore`). |
+| `GET /activities/map?phase=finished&lat=…&lng=…&radiusMeters=1000` | Sesión activa: finalizadas dentro del radio (máx. 10 km), respetando la privacidad del álbum. |
+| `POST /activities/:id/images`, `DELETE /activities/:id/images/:imageId`, `POST /activities/:id/images/:imageId/primary` | Organizador: imágenes públicas de presentación (JPEG, hasta 5). |
+| `GET /activity-images/:key` | Público y cacheable (`immutable`): imagen o miniatura de 240 px. Nunca sirve fotos del álbum. |
+| `PUT /activities/:id/review` | Asistente con PIN validado de una actividad finalizada: `{rating: 0–5, comment?}`. |
+| `GET /profiles/:id/reviews?offset=0` | Sesión activa: promedio (incluye 0), cantidad y reseñas recibidas como organizador. |
 | `GET /activities/mine` | Usuario: actividades que organiza y actividades ajenas en las que continúa inscrito, hasta 100 por grupo. |
 | `GET /activities/:id` | Usuario: detalle, organizador, cupo, estado, participantes y relación del usuario actual. |
 | `GET /activities/:id/participants` | Usuario: participantes inscritos; el organizador se devuelve por separado en el detalle. |
@@ -61,9 +66,8 @@ Las rutas protegidas requieren `Authorization: Bearer <token>`.
 | `GET /activities/:id/chat/messages?beforeId=&limit=30` | Miembro `joined`: historial paginado, información temporal y no leídos. |
 | `POST /activities/:id/chat/messages` | Miembro `joined`: envía `{body}` mientras la actividad está publicada. |
 | `POST /activities/:id/chat/read` | Miembro `joined`: marca hasta `{messageId}` como leído. |
-| `GET /categories` | Público: `{categories: [{id, name, slug}]}`; solo intereses activos. |
 | `GET /auth/me` | Sesión: `{user}` con rol/perfil actuales. |
-| `PATCH /auth/profile` | Usuario: `{displayName, bio, interestIds}` → `{user}`. Modifica solo su perfil. |
+| `PATCH /auth/profile` | Usuario: `{displayName, bio}` → `{user}`. Modifica solo su perfil. |
 | `POST /auth/logout` | Sesión: revoca token, responde `204`. |
 | `POST/GET /users`, `GET/PATCH/DELETE /users/:id` | Solo administrador, en todos los entornos. Gestiona exclusivamente cuentas con rol `user`; PATCH modifica correo/contraseña. |
 | `POST/GET /events`, `GET/PATCH/DELETE /events/:id` | Solo administrador. CRUD de eventos de usuarios, almacenados en `activities`. |
@@ -78,9 +82,9 @@ Cinco fallos por usuario/evento bloquean 15 minutos en PostgreSQL; regenerar el 
 
 Prueba aislada: `RUN_POSTGRES_TESTS=1 node --env-file=.env --test test/integration/attendance-postgres.test.ts` crea y elimina una BD temporal; requiere permiso de creación de bases.
 
-Las respuestas administrativas de usuarios al crear, consultar y editar incluyen `id`, `email`, `role`, `status`, `profile` y `createdAt`; el listado usa `{users: [...]}` y las demás `{user: {...}}`. Nunca se devuelve la contraseña ni su hash. `profile` contiene `displayName`, `bio`, `interestIds` y `completed`.
+Las respuestas administrativas de usuarios al crear, consultar y editar incluyen `id`, `email`, `role`, `status`, `profile` y `createdAt`; el listado usa `{users: [...]}` y las demás `{user: {...}}`. Nunca se devuelve la contraseña ni su hash. `profile` contiene `displayName`, `bio` y `completed`.
 
-`PATCH /users/:id` acepta exclusivamente `email` y/o `password`: no cambia rol, estado ni perfil. Las contraseñas, tanto al iniciar sesión como al registrarse o crearse/cambiarse administrativamente, deben tener 8–64 caracteres. Para personalizar el perfil, el usuario usa `PATCH /auth/profile` con `displayName`, `bio` (puede ser `""`) e `interestIds`; enviar los IDs reales de `GET /categories`. El perfil del administrador no se edita desde esa ruta por ahora.
+`PATCH /users/:id` acepta exclusivamente `email` y/o `password`: no cambia rol, estado ni perfil. Las contraseñas, tanto al iniciar sesión como al registrarse o crearse/cambiarse administrativamente, deben tener 8–64 caracteres. Para personalizar el perfil, el usuario usa `PATCH /auth/profile` con `displayName` y `bio` (puede ser `""`). El perfil del administrador no se edita desde esa ruta por ahora.
 
 IDs BIGINT como texto. Contraseñas con scrypt. Sesiones de 30 minutos en memoria; reiniciar el backend las elimina. Login y registro tienen cada uno límite de 10 peticiones por IP/15 minutos. Cada petición protegida consulta el estado/rol actual; cuentas suspendidas/eliminadas no acceden. Cambiar contraseña o eliminar usuario revoca sesiones. El despliegue actual requiere un único proceso.
 
@@ -100,13 +104,11 @@ Solo se versiona `.env.example`; `.env` y variantes locales están ignorados.
 
 ## Lectura de actividades para el mapa
 
-`GET /activities/map` requiere Bearer de una cuenta activa (un usuario normal puede consultarlo). `lat` y `lng` son obligatorios; `radiusMeters` vale 5000 por defecto y admite hasta 10000. Responde `{activities: [...], hasMore: boolean}`, hasta 100 resultados ordenados por distancia e ID. Incluye coordenadas, título, descripción, lugar, categoría, fechas, zona, precio, moneda y distancia; no expone correos ni datos administrativos.
+`GET /activities/map` requiere Bearer de una cuenta activa (un usuario normal puede consultarlo). `phase=active` (predeterminado) recibe el área visible `south`, `west`, `north`, `east` y devuelve todas las activas de esa área, sin radio fijo, ordenadas por inicio; si hay más de 200 responde `hasMore: true` y el móvil pide acercar el mapa. `phase=finished` recibe `lat`, `lng` y `radiusMeters` (hasta 10000) y ordena por distancia. Responde `{activities: [...], hasMore: boolean}` con coordenadas, título, descripción, lugar, fechas, zona, precio en soles, distancia y `thumbUrl` (miniatura pública de la imagen principal o `null`); no expone correos ni datos administrativos.
 
-Usa `ST_DWithin` sobre el índice espacial existente. `phase=active` (predeterminado) incluye próximas y en curso; `phase=finished` incluye finalizadas por estado u hora con álbum público o asistencia validada, no revocada ni expulsada. Excluye borradores, canceladas, actividades eliminadas y álbumes eliminados. Devuelve `phase`: `upcoming`, `ongoing` o `finished`. La consulta no persiste la ubicación ni inscribe al usuario. El CRUD `/events` continúa reservado a administradores.
+Usa `ST_Intersects`/`ST_DWithin` sobre el índice espacial existente. `phase=active` incluye próximas y en curso; `phase=finished` incluye finalizadas por estado u hora con álbum público o asistencia validada, no revocada ni expulsada. Excluye borradores, canceladas, actividades eliminadas y álbumes eliminados. Devuelve `phase`: `upcoming`, `ongoing` o `finished`. La consulta no persiste la ubicación ni inscribe al usuario. El CRUD `/events` continúa reservado a administradores.
 
 ## Privacidad y activación de álbumes
-
-Antes de arrancar esta versión sobre una base existente, ejecutar una vez [album-privacy.sql](docs/database/album-privacy.sql) en Query Tool. En una base vacía usar solo `schema.sql`. La migración conserva la privacidad de álbumes existentes y usa `private` para las demás actividades.
 
 `albumVisibility`: `public` o `private` en creación (predeterminado `private`). Se puede cambiar en borrador; desde la publicación queda inmutable tanto para organizador como administrador, con protección adicional en PostgreSQL.
 
@@ -116,9 +118,9 @@ Antes de arrancar esta versión sobre una base existente, ejecutar una vez [albu
 
 Implementado: “Mis recuerdos”, búsqueda por radio, galería paginada, subida de fotos y edición/eliminación propias. Archivos privados en `./storage/photos` (opcional `PHOTO_STORAGE_DIR`); nunca se exponen como carpeta estática ni se suben a Git. PostgreSQL guarda referencia, autor, descripción, bytes y dimensiones. Respaldar **base y carpeta** juntos. En un despliegue se necesita disco persistente compartido o sustituir el adaptador por almacenamiento de objetos.
 
-Esta entrega ya aplicó `docs/database/album-photos.sql` a la base local. **No necesitas ejecutarlo de nuevo.** En otra base existente se puede ejecutar; es reejecutable. Una base nueva usa solo `schema.sql`. [Rutas, reglas y archivos modificados](docs/memories.md).
+[Rutas, reglas y archivos modificados](docs/memories.md).
 
-`GET /profiles/:id` requiere sesión y devuelve solo nombre, biografía e intereses de usuarios activos. No expone correo, contraseña ni datos de sesión.
+`GET /profiles/:id` requiere sesión y devuelve solo nombre y biografía de usuarios activos. No expone correo, contraseña ni datos de sesión.
 
 ## Despliegue
 

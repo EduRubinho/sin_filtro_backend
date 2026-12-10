@@ -38,7 +38,7 @@ Todas las rutas requieren sesión user activa.
 
 ## Base local
 
-`database/album-photos.sql` ya se aplicó durante esta entrega; no requiere ejecución manual. Es reejecutable y añade size_bytes, width, height, upload_id e índice único por autor/subida. No borra datos. El esquema inicial también está actualizado para instalaciones nuevas.
+`database/schema.sql` incluye en `album_photos` las columnas size_bytes, width, height, upload_id y la restricción única por autor/subida.
 
 ## Archivos de esta entrega
 

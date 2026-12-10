@@ -1,5 +1,4 @@
-import type { ProfileInput, Category } from '../domain/UserProfile.ts';
-import { InvalidArgumentError } from '../../shared/domain/InvalidArgumentError.ts';
+import type { ProfileInput } from '../domain/UserProfile.ts';
 import { AuthError } from '../domain/AuthError.ts';
 import { User } from '../domain/User.ts';
 import type { UserEmail } from '../domain/UserEmail.ts';
@@ -10,10 +9,6 @@ import { UserAlreadyExistsError } from '../domain/UserAlreadyExistsError.ts';
 
 export class InMemoryUserRepository implements UserRepository {
   private readonly users: Map<string, User>;
-  private readonly categories: Category[] = [
-    { id: '1', name: 'Deporte', slug: 'deporte' }, { id: '2', name: 'Música', slug: 'musica' },
-    { id: '3', name: 'Café', slug: 'cafe' }, { id: '4', name: 'Arte', slug: 'arte' },
-  ];
   private nextId = 1n;
 
   constructor(users: Iterable<User> = []) {
@@ -31,16 +26,11 @@ export class InMemoryUserRepository implements UserRepository {
     }
   }
 
-  async findCategories(): Promise<Category[]> { return this.categories.map(category => ({ ...category })); }
-
   async updateProfile(id: UserId, profile: ProfileInput): Promise<User | null> {
     const current = this.users.get(id.value);
     if (!current) return null;
     if (current.status !== 'active') throw new AuthError('UNAUTHORIZED');
     if (current.role.value !== 'user') throw new AuthError('FORBIDDEN');
-    if (profile.interestIds.some(id => !this.categories.some(category => category.id === id))) {
-      throw new InvalidArgumentError('Uno de los intereses ya no está disponible.');
-    }
     const user = User.fromPrimitives({ id: id.value, email: current.email.value,
       passwordHash: current.passwordHash.value, createdAt: current.createdAt.value,
       role: current.role.value, status: current.status, ...profile, onboardingCompletedAt: new Date() });
@@ -84,7 +74,7 @@ export class InMemoryUserRepository implements UserRepository {
       id: id.value, email: changes.email?.toLookupValue() ?? current.email.value,
       passwordHash: changes.passwordHash?.value ?? current.passwordHash.value,
       createdAt: current.createdAt.value, role: current.role.value, status: current.status,
-      displayName: current.profile.displayName, bio: current.profile.bio, interestIds: current.profile.interestIds,
+      displayName: current.profile.displayName, bio: current.profile.bio,
       onboardingCompletedAt: current.profile.completed ? new Date() : null,
     });
     this.users.set(id.value, user);

@@ -49,12 +49,11 @@ La API los llama `events`; PostgreSQL mantiene el nombre `activities`. No hay ta
 | Editar | `PATCH /events/1` | `200 {event}` |
 | Eliminar | `DELETE /events/1` | `204`, sin Body de respuesta |
 
-Ejemplo de creación administrativa de un evento perteneciente a un usuario normal. Reemplazar IDs por los de `GET /users` y `GET /categories`; usar fechas futuras:
+Ejemplo de creación administrativa de un evento perteneciente a un usuario normal. Reemplazar el ID por uno de `GET /users`; usar fechas futuras:
 
 ```json
 {
   "organizerId": "2",
-  "categoryId": "1",
   "title": "Vóley en el parque",
   "description": "Trae agua. Todos los niveles.",
   "locationName": "Parque Central, cancha 2",
@@ -67,9 +66,9 @@ Ejemplo de creación administrativa de un evento perteneciente a un usuario norm
 }
 ```
 
-Obligatorios: `organizerId`, `categoryId`, `title`, `locationName`, `latitude`, `longitude`, `startsAt`, `endsAt`. Opcionales: `description` (vacío), `address` y `meetingDetails` (null), `timeZone` (`America/Lima`), `price` (0), `currency` (`PEN`), `capacity` (null = sin límite), `status` (`draft`). IDs como texto; fechas ISO con zona horaria; coordenadas y precio como números.
+Obligatorios: `organizerId`, `title`, `locationName` (nombre breve del lugar), `latitude`, `longitude`, `startsAt`, `endsAt`. Opcionales: `description` (vacío), `timeZone` (`America/Lima`), `price` (0, siempre en soles; 0 = Gratis), `capacity` (null = sin límite), `status` (`draft`). IDs como texto; fechas ISO con zona horaria; coordenadas y precio como números.
 
-El organizador debe tener rol `user` y estado `active`. Se crea su inscripción en la misma transacción para cumplir las relaciones de la BD; no se valida asistencia por PIN ni se inscribe al administrador. La categoría debe estar activa.
+El organizador debe tener rol `user` y estado `active`. Se crea su inscripción en la misma transacción para cumplir las relaciones de la BD; no se valida asistencia por PIN ni se inscribe al administrador.
 
 PATCH recibe únicamente los campos a cambiar, por ejemplo:
 
@@ -86,3 +85,5 @@ PATCH recibe únicamente los campos a cambiar, por ejemplo:
 Paginación de ambos listados: `limit` 1–100 y `offset` entero no negativo. Sin filtros adicionales por ahora.
 
 Errores: `400` datos inválidos, `401` sesión ausente/vencida, `403` cuenta sin permiso, `404` recurso no gestionable/inexistente, `409` conflicto de estado, cupo, correo o relaciones. Formato: `{"error":{"code":"...","message":"..."}}`.
+
+Las actividades ya no tienen categoría, dirección, punto de encuentro ni moneda. Enviar esos campos devuelve 400.

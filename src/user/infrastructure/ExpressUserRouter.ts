@@ -19,7 +19,6 @@ export function ExpressUserRouter(users: UserUseCases): Router {
   router.use(json({ limit: '8kb' }));
   router.post('/auth/register', controller.register);
   router.patch('/auth/profile', controller.updateProfile);
-  router.get('/categories', controller.categories);
   router.post('/auth/login', controller.login);
   router.get('/auth/me', controller.me);
   router.get('/profiles/:id', controller.publicProfile);

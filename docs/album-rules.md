@@ -8,7 +8,7 @@ La foto actual es ilustrativa. La entrega posterior documentada en `memories.md`
 
 ## Base existente
 
-Aplicar una sola vez `database/album-privacy.sql`. Conserva visibilidad de álbumes existentes; actividades sin álbum quedan privadas. Para una base vacía, usar únicamente `database/schema.sql`. La migración se aplicó a la base local durante esta entrega, sin eliminar datos.
+La estructura completa está en `database/schema.sql` (único archivo SQL, para una base vacía).
 
 ## Archivos de esta entrega
 
@@ -19,7 +19,7 @@ Aplicar una sola vez `database/album-privacy.sql`. Conserva visibilidad de álbu
 - `src/event/infrastructure/ExpressEventRouter.ts`: sesión y caché privada.
 - `src/event/infrastructure/PostgresEventRepository.ts`: filtros, permisos, activación y límite de inscripción.
 - `src/event/infrastructure/PostgresAttendanceRepository.ts`: confirmación del organizador.
-- `docs/database/schema.sql`, `album-privacy.sql`: columna y restricciones SQL.
+- `docs/database/schema.sql`: columna y restricciones SQL.
 - `README.md`, `docs/database/README.md`, `docs/album-rules.md`: documentación.
 - `test/event/event.test.ts`, `map.test.ts`: validaciones.
 - `test/integration/attendance-postgres.test.ts`, `admin-postgres.test.ts`: permisos y flujos reales. Se corrigieron dos supuestos antiguos del test administrativo: ya existía una actividad y el organizador no consume cupo.

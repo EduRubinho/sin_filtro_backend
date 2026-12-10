@@ -42,21 +42,21 @@ test('registro público, perfil persistente y restricciones de rol en producció
   assert.equal(session.user.profile.completed, false);
   assert.equal(JSON.stringify(session).includes('password'), false);
   assert.equal((await request('/auth/register', 'POST', credentials)).status, 409);
-  const profile = { displayName: '  Valentina  ', bio: '  Me gusta el vóley.  ', interestIds: ['1', '2'] };
+  const profile = { displayName: '  Valentina  ', bio: '  Me gusta el vóley.  ' };
   assert.equal((await request('/auth/profile', 'PATCH', profile)).status, 401);
-  for (const body of [{ ...profile, role: 'admin' }, { ...profile, id: '1' }, { ...profile, interestIds: ['1'] },
-    { ...profile, interestIds: ['1', '1'] }, { ...profile, interestIds: ['1', '999'] }, { ...profile, displayName: '  ' }]) {
+  for (const body of [{ ...profile, role: 'admin' }, { ...profile, id: '1' }, { ...profile, interestIds: ['1', '2'] },
+    { ...profile, displayName: '  ' }]) {
     assert.equal((await request('/auth/profile', 'PATCH', body, session.token)).status, 400);
   }
   assert.equal((await (await request('/auth/me', 'GET', undefined, session.token)).json()).user.profile.completed, false);
   const saved = await request('/auth/profile', 'PATCH', profile, session.token);
   assert.equal(saved.status, 200);
   const data = await saved.json();
-  assert.deepEqual(data.user.profile, { displayName: 'Valentina', bio: 'Me gusta el vóley.', interestIds: ['1', '2'], completed: true });
+  assert.deepEqual(data.user.profile, { displayName: 'Valentina', bio: 'Me gusta el vóley.', completed: true });
   const next = await (await request('/auth/login', 'POST', { ...credentials, role: 'admin' })).json();
   assert.deepEqual(next.user, data.user);
   assert.equal(next.user.role, 'user');
-  assert.equal((await (await request('/categories')).json()).categories.length, 4);
+  assert.equal((await request('/categories')).status, 404);
 });
 
 test('mismo login distingue administrador; usuario no puede acceder al CRUD ni editar perfil ajeno', async t => {
@@ -68,7 +68,7 @@ test('mismo login distingue administrador; usuario no puede acceder al CRUD ni e
   assert.equal((await request('/users', 'GET', undefined, normal.token)).status, 403);
   assert.equal((await request('/users/1', 'PATCH', { email: 'hacked@example.com' }, normal.token)).status, 403);
   assert.equal((await request('/users', 'GET', undefined, admin.token)).status, 200);
-  assert.equal((await request('/auth/profile', 'PATCH', { displayName: 'Admin', bio: '', interestIds: ['1', '2'] }, admin.token)).status, 403);
+  assert.equal((await request('/auth/profile', 'PATCH', { displayName: 'Admin', bio: '' }, admin.token)).status, 403);
 });
 
 test('registro limita intentos por IP', async t => {
@@ -81,7 +81,7 @@ test('CRUD devuelve rol, estado y perfil actualizado sin secretos; valida contra
   const request = await start(t);
   const admin = await (await request('/auth/login', 'POST', { email: user.email, password: ' contraseña de prueba ' })).json();
   const normal = await (await request('/auth/register', 'POST', { email: 'perfil@example.com', password: 'password123' })).json();
-  const profile = { displayName: 'Eduardo', bio: '', interestIds: ['1', '2'] };
+  const profile = { displayName: 'Eduardo', bio: '' };
   assert.equal((await request('/auth/profile', 'PATCH', profile, normal.token)).status, 200);
   const detail = await (await request(`/users/${normal.user.id}`, 'GET', undefined, admin.token)).json();
   assert.deepEqual(detail.user.profile, { ...profile, completed: true });
@@ -116,7 +116,7 @@ test('perfil visible requiere sesión y no expone campos privados ni administrad
   const response = await request(path, 'GET', undefined, session.token);
   assert.equal(response.status, 200);
   const { profile } = await response.json();
-  assert.deepEqual(Object.keys(profile).sort(), ['bio', 'displayName', 'id', 'interests']);
+  assert.deepEqual(Object.keys(profile).sort(), ['bio', 'displayName', 'id']);
   assert.equal(profile.id, session.user.id);
   assert.equal((await request('/profiles/1', 'GET', undefined, session.token)).status, 404);
   assert.equal((await request('/profiles/invalid', 'GET', undefined, session.token)).status, 400);

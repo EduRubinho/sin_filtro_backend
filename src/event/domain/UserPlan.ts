@@ -7,7 +7,8 @@ export interface UserPlan {
   id: string;
   title: string;
   locationName: string;
-  categoryName: string;
+  /** Miniatura pública de la imagen principal, o null para usar la imagen de respaldo. */
+  thumbUrl: string | null;
   startsAt: string;
   endsAt: string;
   status: PlanStatus;

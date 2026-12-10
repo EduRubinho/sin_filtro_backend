@@ -47,7 +47,7 @@ test('CRUD administrativo real con PostgreSQL/PostGIS y permisos HTTP', { skip: 
       assert.equal(res.status, 200); return res.json();
     };
     const admin = await login('admin@example.com'), normal = await login('user@example.com');
-    const userActivity = { categoryId: '1', title: 'Actividad del usuario', locationName: 'Tacna',
+    const userActivity = { title: 'Actividad del usuario', locationName: 'Tacna',
       latitude: -18.0066, longitude: -70.2463, startsAt: new Date(Date.now() + 86400000).toISOString(), endsAt: new Date(Date.now() + 90000000).toISOString(), capacity: 8 };
     assert.equal((await request('/activities', 'POST', userActivity)).status, 401);
     assert.equal((await request('/activities', 'POST', userActivity, admin.token)).status, 403);
@@ -71,9 +71,9 @@ test('CRUD administrativo real con PostgreSQL/PostGIS y permisos HTTP', { skip: 
         assert.equal((await request(path, method, method === 'GET' ? undefined : {}, normal.token)).status, 403);
       }
     }
-    const input = { organizerId: '2', categoryId: '1', title: "Vóley ' prueba", locationName: 'Parque',
+    const input = { organizerId: '2', title: "Vóley ' prueba", locationName: 'Parque',
       latitude: -12.04, longitude: -77.03, startsAt: new Date(Date.now() + 86400000).toISOString(), endsAt: new Date(Date.now() + 90000000).toISOString(), status: 'published', capacity: 5 };
-    for (const change of [{ organizerId: '1' }, { organizerId: '99' }, { categoryId: '999' }, { latitude: 91 }]) {
+    for (const change of [{ organizerId: '1' }, { organizerId: '99' }, { categoryId: '1' }, { latitude: 91 }]) {
       assert.equal((await request('/events', 'POST', { ...input, ...change }, admin.token)).status, 400);
     }
     assert.equal((await pool.query('SELECT count(*) FROM public.activities')).rows[0].count, '1');
@@ -85,16 +85,17 @@ test('CRUD administrativo real con PostgreSQL/PostGIS y permisos HTTP', { skip: 
     assert.equal(event.longitude, input.longitude);
     assert.equal(event.latitude, input.latitude);
     // El mapa es una lectura autenticada independiente del CRUD administrativo.
-    const mapUrl = '/activities/map?lat=-12.04&lng=-77.03&radiusMeters=500';
+    const mapUrl = '/activities/map?south=-12.1&west=-77.1&north=-12&east=-77';
     assert.equal((await request(mapUrl)).status, 401);
-    assert.equal((await request('/activities/map?lat=91&lng=0', 'GET', undefined, normal.token)).status, 400);
-    assert.equal((await request('/activities/map?lat=1&lat=2&lng=0', 'GET', undefined, normal.token)).status, 400);
+    assert.equal((await request('/activities/map?south=91&west=0&north=92&east=1', 'GET', undefined, normal.token)).status, 400);
+    assert.equal((await request('/activities/map?south=1&south=2&west=0&north=3&east=1', 'GET', undefined, normal.token)).status, 400);
     const visible = await (await request(mapUrl, 'GET', undefined, normal.token)).json();
     assert.equal(visible.hasMore, false);
     assert.deepEqual(visible.activities.map((a: { id: string }) => a.id), [event.id]);
     assert.equal(visible.activities[0].latitude, input.latitude);
     assert.equal(visible.activities[0].longitude, input.longitude);
-    assert.equal(visible.activities[0].categoryName, 'Deporte');
+    assert.equal(visible.activities[0].thumbUrl, null);
+    assert.equal('categoryName' in visible.activities[0], false);
     assert.equal('organizerId' in visible.activities[0], false);
     for (const mode of ['draft', 'cancelled', 'completed', 'expired', 'deleted', 'far']) {
       const extraResponse = await request('/events', 'POST', { ...input, title: mode, status: mode === 'draft' ? 'draft' : 'published', latitude: mode === 'far' ? -13.04 : input.latitude }, admin.token);
@@ -139,14 +140,14 @@ test('CRUD administrativo real con PostgreSQL/PostGIS y permisos HTTP', { skip: 
     assert.equal((await request(route, 'DELETE', undefined, admin.token)).status, 404);
     assert.equal((await (await request(mapUrl, 'GET', undefined, normal.token)).json()).activities.length, 0);
     assert.ok((await pool.query('SELECT deleted_at FROM public.activities WHERE id=$1', [event.id])).rows[0].deleted_at);
-    // Más de 100 resultados: límite explícito y aviso, sin devolver una lista ilimitada.
+    // Más de 200 resultados en el área visible: límite explícito y aviso, sin devolver una lista ilimitada.
     await pool.query(`WITH inserted AS (
-      INSERT INTO public.activities (organizer_id,category_id,title,location_name,location,starts_at,ends_at,status)
-      SELECT 2,1,'Actividad '||n,'Parque',ST_SetSRID(ST_MakePoint(-77.03,-12.04),4326)::geography,
-        NOW()+interval '1 day',NOW()+interval '2 days','published' FROM generate_series(1,101) n RETURNING id
+      INSERT INTO public.activities (organizer_id,title,location_name,location,starts_at,ends_at,status)
+      SELECT 2,'Actividad '||n,'Parque',ST_SetSRID(ST_MakePoint(-77.03,-12.04),4326)::geography,
+        NOW()+interval '1 day',NOW()+interval '2 days','published' FROM generate_series(1,201) n RETURNING id
     ) INSERT INTO public.activity_participants(activity_id,user_id) SELECT id,2 FROM inserted`);
     const bounded = await (await request(mapUrl, 'GET', undefined, normal.token)).json();
-    assert.equal(bounded.activities.length, 100);
+    assert.equal(bounded.activities.length, 200);
     assert.equal(bounded.hasMore, true);
     // Usuario sin relaciones: CRUD completo y revocación al cambiar contraseña.
     const added = await request('/users', 'POST', { email: 'new@example.com', password: 'password123' }, admin.token);
