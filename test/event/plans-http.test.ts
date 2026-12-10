@@ -15,7 +15,7 @@ test('GET /activities/mine usa la identidad de la sesión y no se interpreta com
   let receivedUserId = '';
   const plans = { organized: [{ id: '8', title: 'Café', locationName: 'Centro', thumbUrl: null,
     startsAt: '2027-02-01T12:00:00.000Z', endsAt: '2027-02-01T14:00:00.000Z', status: 'published',
-    capacity: 6, participantCount: 2, relation: 'organizer' }], participating: [] };
+    capacity: 6, participantCount: 2, relation: 'organizer', review: { canReview: false, mine: null } }], participating: [] };
   const events = { plans(userId: string) { receivedUserId = userId; return Promise.resolve(plans); } } as unknown as EventManagement;
   const app = createHttpApp(Router().use(ExpressEventRouter(events, users), ExpressUserRouter(users)));
   const server = app.listen(0, '127.0.0.1');

@@ -7,13 +7,20 @@ export interface OrganizerReview {
   reviewer: { id: string; displayName: string };
 }
 export interface ReviewSummary { average: number | null; count: number }
+/** Actividad finalizada a la que el usuario asistió y cuyo organizador aún no valoró. */
+export interface PendingReview {
+  activityId: string; title: string; thumbUrl: string | null; endsAt: string;
+  organizer: { id: string; displayName: string };
+}
 export interface ReviewPage { summary: ReviewSummary; reviews: OrganizerReview[]; hasMore: boolean }
 export interface ReviewRepository {
   /** Revalida asistencia, estado y autoría dentro de la transacción antes de guardar. */
   save(activityId: string, reviewerId: string, input: ReviewInput): Promise<OrganizerReview>;
   forOrganizer(organizerId: string, offset: number, limit: number): Promise<ReviewPage | null>;
+  pending(reviewerId: string, limit: number): Promise<PendingReview[]>;
 }
 export const REVIEW_PAGE_SIZE = 20;
+export const PENDING_REVIEWS_LIMIT = 50;
 
 export function reviewInput(input: unknown): ReviewInput {
   if (!input || typeof input !== 'object' || Array.isArray(input) ||

@@ -75,9 +75,16 @@ test('imágenes de presentación, miniaturas del mapa, chat no leído y reseñas
     await assert.rejects(reviews.save('1', '4', { rating: 5 }), { code: 'FORBIDDEN' });
     await assert.rejects(reviews.save('2', '2', { rating: 5 }), { code: 'CONFLICT' });
     await assert.rejects(reviews.save('3', '2', { rating: 5 }), { code: 'CONFLICT' });
+    // Pendientes y planes muestran qué falta valorar sin entrar al detalle.
+    assert.deepEqual((await reviews.pending('2')).pending.map(item => [item.activityId, item.organizer.id]), [['1', '1']]);
+    assert.deepEqual((await reviews.pending('3')).pending, []);
+    assert.deepEqual((await events.findPlans('2')).participating.find(plan => plan.id === '1')?.review, { canReview: true, mine: null });
+    assert.equal((await events.findPlans('1')).organized.find(plan => plan.id === '1')?.review.canReview, false);
     assert.equal((await reviews.save('1', '2', { rating: 4, comment: 'Bien' })).rating, 4);
     assert.equal((await reviews.save('1', '2', { rating: 0 })).rating, 0); // una por asistente: se actualiza
     assert.deepEqual((await events.findDetail('1', '2'))?.review.mine, { rating: 0, comment: null });
+    assert.deepEqual((await reviews.pending('2')).pending, []);
+    assert.deepEqual((await events.findPlans('2')).participating.find(plan => plan.id === '1')?.review.mine, { rating: 0, comment: null });
     await pool.query(`INSERT INTO public.organizer_reviews(activity_id,reviewer_id,organizer_id,rating) VALUES(3,2,1,5)`);
     const page = await reviews.forOrganizer('1');
     assert.deepEqual(page.summary, { average: 2.5, count: 2 });

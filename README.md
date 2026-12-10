@@ -52,7 +52,8 @@ Las rutas protegidas requieren `Authorization: Bearer <token>`.
 | `GET /activity-images/:key` | Público y cacheable (`immutable`): imagen o miniatura de 240 px. Nunca sirve fotos del álbum. |
 | `PUT /activities/:id/review` | Asistente con PIN validado de una actividad finalizada: `{rating: 0–5, comment?}`. |
 | `GET /profiles/:id/reviews?offset=0` | Sesión activa: promedio (incluye 0), cantidad y reseñas recibidas como organizador. |
-| `GET /activities/mine` | Usuario: actividades que organiza y actividades ajenas en las que continúa inscrito, hasta 100 por grupo. |
+| `GET /reviews/pending` | Usuario: hasta 50 actividades finalizadas a las que asistió (PIN validado) y cuyo organizador aún no valoró, con miniatura y organizador. |
+| `GET /activities/mine` | Usuario: actividades que organiza y actividades ajenas en las que continúa inscrito, hasta 100 por grupo. Cada plan incluye `review: {canReview, mine}`. |
 | `GET /activities/:id` | Usuario: detalle, organizador, cupo, estado, participantes y relación del usuario actual. |
 | `GET /activities/:id/participants` | Usuario: participantes inscritos; el organizador se devuelve por separado en el detalle. |
 | `POST /activities/:id/join` | Usuario: se une si está publicada y tiene cupo. El organizador no puede inscribirse. |

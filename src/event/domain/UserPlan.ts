@@ -18,6 +18,8 @@ export interface UserPlan {
   chatAvailable: boolean;
   chatReadOnly: boolean;
   unreadCount: number;
+  /** Valoración al organizador: solo asistentes validados de una actividad finalizada pueden valorar. */
+  review: { canReview: boolean; mine: { rating: number; comment: string | null } | null };
 }
 
 export interface UserPlans {

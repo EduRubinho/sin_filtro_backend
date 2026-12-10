@@ -58,6 +58,11 @@ export function ExpressEventRouter(events: EventManagement, users: UserUseCases,
       await authenticated(req.headers.authorization);
       res.set('Cache-Control', 'no-store').json(await reviews.forOrganizer(req.params.id, req.query.offset));
     });
+    // Actividades del usuario de la sesión que aún puede valorar.
+    router.get('/reviews/pending', async (req, res) => {
+      const user = await regularUser(req.headers.authorization);
+      res.set('Cache-Control', 'no-store').json(await reviews.pending(user.id));
+    });
   }
   router.use('/activities', json({ limit: '16kb' }));
   if (reviews) {

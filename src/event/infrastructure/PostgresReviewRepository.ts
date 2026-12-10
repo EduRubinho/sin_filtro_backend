@@ -2,7 +2,9 @@ import type { Pool, PoolClient } from 'pg';
 import { ConflictError } from '../../shared/domain/ConflictError.ts';
 import { AuthError } from '../../user/domain/AuthError.ts';
 import { EventNotFoundError } from '../domain/Event.ts';
-import type { OrganizerReview, ReviewInput, ReviewPage, ReviewRepository } from '../domain/Review.ts';
+import type { OrganizerReview, PendingReview, ReviewInput, ReviewPage, ReviewRepository } from '../domain/Review.ts';
+import { activityImageUrl } from '../domain/ActivityImage.ts';
+import { primaryThumb } from './PostgresEventRepository.ts';
 
 type Row = Omit<OrganizerReview, 'createdAt' | 'reviewer'> & { createdAt: Date; reviewerId: string; reviewerName: string };
 const select = `SELECT r.activity_id::text AS "activityId", a.title AS "activityTitle", r.rating, r.comment, r.created_at AS "createdAt",
@@ -52,5 +54,24 @@ export class PostgresReviewRepository implements ReviewRepository {
       ORDER BY r.created_at DESC, r.activity_id DESC, r.reviewer_id DESC LIMIT $2 OFFSET $3`, [organizerId, limit + 1, offset]);
     const { average, count } = summary.rows[0];
     return { summary: { average: average === null ? null : Number(average), count }, reviews: rows.rows.slice(0, limit).map(review), hasMore: rows.rows.length > limit };
+  }
+  async pending(reviewerId: string, limit: number): Promise<PendingReview[]> {
+    await this.pool.query(`UPDATE public.activities SET status='completed', completed_at=ends_at, updated_at=clock_timestamp()
+      WHERE status='published' AND deleted_at IS NULL AND ends_at<=clock_timestamp()`);
+    // Mismas reglas que save(): asistencia validada sin revocar, finalizada y sin valoración previa.
+    const result = await this.pool.query<Omit<PendingReview, 'thumbUrl' | 'endsAt' | 'organizer'> & {
+      thumbKey: string | null; endsAt: Date; organizerId: string; organizerName: string }>(`
+      SELECT a.id::text AS "activityId", a.title, ${primaryThumb('a')} AS "thumbKey", a.ends_at AS "endsAt",
+        o.id::text AS "organizerId", COALESCE(NULLIF(BTRIM(o.display_name),''), 'Usuario') AS "organizerName"
+      FROM public.activity_participants p
+      JOIN public.activities a ON a.id=p.activity_id
+      JOIN public.users o ON o.id=a.organizer_id
+      WHERE p.user_id=$1 AND p.status<>'removed' AND p.attendance_validated_at IS NOT NULL AND p.attendance_revoked_at IS NULL
+        AND a.organizer_id<>$1 AND a.status='completed' AND a.deleted_at IS NULL
+        AND NOT EXISTS (SELECT 1 FROM public.organizer_reviews r WHERE r.activity_id=a.id AND r.reviewer_id=$1)
+      ORDER BY a.ends_at DESC, a.id DESC LIMIT $2`, [reviewerId, limit]);
+    return result.rows.map(({ thumbKey, endsAt, organizerId, organizerName, ...row }) => ({ ...row,
+      thumbUrl: thumbKey ? activityImageUrl(thumbKey) : null, endsAt: endsAt.toISOString(),
+      organizer: { id: organizerId, displayName: organizerName } }));
   }
 }

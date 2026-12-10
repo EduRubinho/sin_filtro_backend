@@ -15,9 +15,10 @@ const columns = `id::text, organizer_id::text AS "organizerId",
 type Row = Omit<Event, 'startsAt' | 'endsAt' | 'completedAt' | 'createdAt' | 'updatedAt'> & {
   startsAt: Date; endsAt: Date; completedAt: Date | null; createdAt: Date; updatedAt: Date;
 };
-type PlanRow = Omit<UserPlan, 'startsAt' | 'endsAt' | 'thumbUrl'> & { startsAt: Date; endsAt: Date; thumbKey: string | null };
+type PlanRow = Omit<UserPlan, 'startsAt' | 'endsAt' | 'thumbUrl' | 'review'> & { startsAt: Date; endsAt: Date; thumbKey: string | null;
+  canReview: boolean; myRating: number | null; myComment: string | null };
 /** Miniatura de la imagen principal de presentación; nunca una foto de álbum. */
-const primaryThumb = (alias: string) => `(SELECT i.thumb_key FROM public.activity_images i WHERE i.activity_id=${alias}.id ORDER BY i.position, i.id LIMIT 1)`;
+export const primaryThumb = (alias: string) => `(SELECT i.thumb_key FROM public.activity_images i WHERE i.activity_id=${alias}.id ORDER BY i.position, i.id LIMIT 1)`;
 function map(row: Row): Event {
   return { ...row, startsAt: row.startsAt.toISOString(), endsAt: row.endsAt.toISOString(),
     completedAt: row.completedAt?.toISOString() ?? null, createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString() };
@@ -88,17 +89,24 @@ export class PostgresEventRepository implements EventRepository {
             JOIN public.activity_participants viewer ON viewer.activity_id=message.activity_id AND viewer.user_id=$1
             WHERE message.activity_id=a.id AND message.deleted_at IS NULL AND message.sender_id<>$1
               AND message.created_at>COALESCE(viewer.last_read_at,'-infinity'::timestamptz)) AS "unreadCount",
+          (a.relation='participant' AND a.status='completed' AND EXISTS (SELECT 1 FROM public.activity_participants attended
+            WHERE attended.activity_id=a.id AND attended.user_id=$1 AND attended.attendance_validated_at IS NOT NULL
+              AND attended.attendance_revoked_at IS NULL)) AS "canReview",
+          mine.rating AS "myRating", mine.comment AS "myComment",
           row_number() OVER (PARTITION BY a.relation ORDER BY
             CASE a.status WHEN 'published' THEN 0 WHEN 'cancelled' THEN 1 ELSE 2 END,
             CASE WHEN a.status='published' THEN a.starts_at END ASC,
             CASE WHEN a.status<>'published' THEN a.ends_at END DESC, a.id DESC) AS position
         FROM related a
+        LEFT JOIN public.organizer_reviews mine ON mine.activity_id=a.id AND mine.reviewer_id=$1
         WHERE a.deleted_at IS NULL AND a.status IN ('published','cancelled','completed')
       )
       SELECT id,title,"locationName","thumbKey","startsAt","endsAt",status,capacity,"participantCount",relation,
-        "chatAvailable","chatReadOnly","unreadCount"
+        "chatAvailable","chatReadOnly","unreadCount","canReview","myRating","myComment"
       FROM ranked WHERE position<=100 ORDER BY relation,position`, [userId]);
-    const plans = result.rows.map(({ thumbKey, ...row }) => ({ ...row, relation: row.relation as PlanRelation, thumbUrl: thumbKey ? activityImageUrl(thumbKey) : null,
+    const plans = result.rows.map(({ thumbKey, canReview, myRating, myComment, ...row }) => ({ ...row, relation: row.relation as PlanRelation,
+      thumbUrl: thumbKey ? activityImageUrl(thumbKey) : null,
+      review: { canReview, mine: canReview && myRating !== null ? { rating: myRating, comment: myComment } : null },
       startsAt: row.startsAt.toISOString(), endsAt: row.endsAt.toISOString() }));
     return { organized: plans.filter(plan => plan.relation === 'organizer'),
       participating: plans.filter(plan => plan.relation === 'participant') };
