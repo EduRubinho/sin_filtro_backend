@@ -80,7 +80,7 @@ export async function createServiceContainer(config: AppConfig) {
     await pool.query('SELECT 1');
     await users.findByEmail(new UserEmail('schema-check@invalid.example'));
     const storage = createPhotoStorage(), sharpImages = new SharpImages();
-    const container = new ServiceContainer(users, await scryptPasswords(), memorySessions(), { storage, images: sharpImages });
+    const container = new ServiceContainer(users, await scryptPasswords(), memorySessions(), { storage: createPhotoStorage(process.env, 'avatars'), images: sharpImages });
     const events = new EventManagement(new PostgresEventRepository(pool));
     const chats = new ActivityChat(new PostgresChatRepository(pool));
     const attendance = new ActivityAttendance(new PostgresAttendanceRepository(pool, new AttendancePin(config.attendancePinSecret)));
