@@ -52,7 +52,7 @@ test('registro público, perfil persistente y restricciones de rol en producció
   const saved = await request('/auth/profile', 'PATCH', profile, session.token);
   assert.equal(saved.status, 200);
   const data = await saved.json();
-  assert.deepEqual(data.user.profile, { displayName: 'Valentina', bio: 'Me gusta el vóley.', completed: true });
+  assert.deepEqual(data.user.profile, { displayName: 'Valentina', bio: 'Me gusta el vóley.', avatarUrl: null, completed: true });
   const next = await (await request('/auth/login', 'POST', { ...credentials, role: 'admin' })).json();
   assert.deepEqual(next.user, data.user);
   assert.equal(next.user.role, 'user');
@@ -84,7 +84,7 @@ test('CRUD devuelve rol, estado y perfil actualizado sin secretos; valida contra
   const profile = { displayName: 'Eduardo', bio: '' };
   assert.equal((await request('/auth/profile', 'PATCH', profile, normal.token)).status, 200);
   const detail = await (await request(`/users/${normal.user.id}`, 'GET', undefined, admin.token)).json();
-  assert.deepEqual(detail.user.profile, { ...profile, completed: true });
+  assert.deepEqual(detail.user.profile, { ...profile, avatarUrl: null, completed: true });
   assert.equal(detail.user.role, 'user');
   assert.equal(detail.user.status, 'active');
   assert.deepEqual(Object.keys(detail.user).sort(), ['createdAt', 'email', 'id', 'profile', 'role', 'status']);
@@ -116,7 +116,7 @@ test('perfil visible requiere sesión y no expone campos privados ni administrad
   const response = await request(path, 'GET', undefined, session.token);
   assert.equal(response.status, 200);
   const { profile } = await response.json();
-  assert.deepEqual(Object.keys(profile).sort(), ['bio', 'displayName', 'id']);
+  assert.deepEqual(Object.keys(profile).sort(), ['avatarUrl', 'bio', 'displayName', 'id']);
   assert.equal(profile.id, session.user.id);
   assert.equal((await request('/profiles/1', 'GET', undefined, session.token)).status, 404);
   assert.equal((await request('/profiles/invalid', 'GET', undefined, session.token)).status, 400);

@@ -4,7 +4,7 @@ import { InvalidArgumentError } from '../../shared/domain/InvalidArgumentError.t
 export interface ReviewInput { rating: number; comment: string | null }
 export interface OrganizerReview {
   activityId: string; activityTitle: string; rating: number; comment: string | null; createdAt: string;
-  reviewer: { id: string; displayName: string };
+  reviewer: { id: string; displayName: string; avatarUrl: string | null };
 }
 export interface ReviewSummary { average: number | null; count: number }
 /** Actividad finalizada a la que el usuario asistió y cuyo organizador aún no valoró. */

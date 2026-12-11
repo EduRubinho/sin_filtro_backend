@@ -17,7 +17,7 @@ export interface Event extends EventInput {
   id: string; completedAt: string | null; createdAt: string; updatedAt: string;
 }
 export interface ActivityParticipant {
-  id: string; displayName: string; joinedAt: string;
+  id: string; displayName: string; avatarUrl: string | null; joinedAt: string;
 }
 /** Imagen pública de presentación; la primera es la principal. Las rutas no requieren sesión. */
 export interface ActivityImage { id: string; url: string; thumbUrl: string; width: number; height: number }
@@ -26,7 +26,7 @@ export interface ActivityDetail extends Event {
   images: ActivityImage[];
   chat: { available: boolean; readOnly: boolean; unreadCount: number };
   review: { canReview: boolean; mine: { rating: number; comment: string | null } | null };
-  organizer: { id: string; displayName: string };
+  organizer: { id: string; displayName: string; avatarUrl: string | null };
   participants: ActivityParticipant[];
   participantCount: number;
   availableSpots: number | null;

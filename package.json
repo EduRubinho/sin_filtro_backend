@@ -14,6 +14,7 @@
     "test": "node --test \"test/**/*.test.ts\"",
     "hash-password": "node scripts/hash-password.ts",
     "set-admin": "node --env-file=.env scripts/set-admin.ts",
+    "seed-users": "node --env-file=.env scripts/seed-users.ts",
     "test:integration": "RUN_POSTGRES_TESTS=1 node --env-file=.env --test test/integration/*.test.ts",
     "start:production": "node dist/main.js"
   },

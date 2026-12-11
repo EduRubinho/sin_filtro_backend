@@ -10,7 +10,7 @@ import type { UserPasswordHash } from '../domain/UserPasswordHash.ts';
 import { UserAlreadyExistsError } from '../domain/UserAlreadyExistsError.ts';
 
 // Esquema de usuarios y perfil: docs/database/schema.sql.
-const USER_FIELDS = '"id"::text AS id, "email", "password_hash" AS "passwordHash", "created_at" AS "createdAt", "role", "status", "display_name" AS "displayName", "bio", "onboarding_completed_at" AS "onboardingCompletedAt"';
+const USER_FIELDS = '"id"::text AS id, "email", "password_hash" AS "passwordHash", "created_at" AS "createdAt", "role", "status", "display_name" AS "displayName", "bio", "avatar_storage_key" AS "avatarKey", "onboarding_completed_at" AS "onboardingCompletedAt"';
 
 function userFromRow(row: UserRecord): User {
   try {
@@ -46,6 +46,30 @@ export class PostgresUserRepository implements UserRepository {
       await client.query('ROLLBACK');
       throw error;
     } finally { client.release(); }
+  }
+
+  async setAvatar(id: UserId, key: string | null) {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const current = await client.query<{ role: string; status: string; previous: string | null }>(
+        'SELECT role, status, avatar_storage_key AS previous FROM public.users WHERE id = $1 FOR UPDATE', [id.value]);
+      if (!current.rows[0]) { await client.query('ROLLBACK'); return null; }
+      if (current.rows[0].status !== 'active') throw new AuthError('UNAUTHORIZED');
+      if (current.rows[0].role !== 'user') throw new AuthError('FORBIDDEN');
+      const result = await client.query<UserRecord>(`UPDATE public.users SET avatar_storage_key = $2, updated_at = CURRENT_TIMESTAMP
+        WHERE id = $1 RETURNING ${USER_FIELDS}`, [id.value, key]);
+      await client.query('COMMIT');
+      return { user: userFromRow(result.rows[0]), previous: current.rows[0].previous };
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally { client.release(); }
+  }
+
+  async hasAvatar(key: string) {
+    const result = await this.pool.query(`SELECT 1 FROM public.users WHERE avatar_storage_key = $1 AND status = 'active' LIMIT 1`, [key]);
+    return result.rows.length > 0;
   }
 
   async findByEmail(email: UserEmail): Promise<User | null> {

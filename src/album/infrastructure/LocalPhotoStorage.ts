@@ -3,6 +3,7 @@ import { resolve, join } from 'node:path';
 import sharp from 'sharp';
 import type { PhotoStorage, ImageProcessor } from '../domain/Album.ts';
 import type { ActivityImageProcessor } from '../../event/domain/ActivityImage.ts';
+import type { AvatarProcessor } from '../../user/domain/UserAvatar.ts';
 import { InvalidArgumentError } from '../../shared/domain/InvalidArgumentError.ts';
 export class LocalPhotoStorage implements PhotoStorage {
   private readonly root: string;
@@ -12,7 +13,7 @@ export class LocalPhotoStorage implements PhotoStorage {
   read(key: string) { return readFile(this.path(key)); }
   async remove(key: string) { await rm(this.path(key),{force:true}); }
 }
-export class SharpImages implements ImageProcessor, ActivityImageProcessor {
+export class SharpImages implements ImageProcessor, ActivityImageProcessor, AvatarProcessor {
   async process(input: Buffer) {
     try {
       const image=sharp(input,{limitInputPixels:40_000_000,animated:false});
@@ -23,6 +24,11 @@ export class SharpImages implements ImageProcessor, ActivityImageProcessor {
     } catch { throw new InvalidArgumentError('Selecciona una imagen JPEG, PNG o WebP válida (máximo 40 megapíxeles).'); }
   }
   /** Imagen de presentación y una miniatura cuadrada pequeña (240 px, ~10 KB) para los marcadores del mapa. */
+  /** Foto de perfil cuadrada de 512 px, sin metadatos. */
+  async avatar(input: Buffer) {
+    const { data } = await this.process(input);
+    return sharp(data).resize(512, 512, { fit: 'cover' }).jpeg({ quality: 80 }).toBuffer();
+  }
   async presentation(input: Buffer) {
     const full = await this.process(input);
     const thumb = await sharp(full.data).resize(240, 240, { fit: 'cover' }).jpeg({ quality: 72 }).toBuffer();

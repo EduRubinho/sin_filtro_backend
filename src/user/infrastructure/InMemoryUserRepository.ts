@@ -33,7 +33,7 @@ export class InMemoryUserRepository implements UserRepository {
     if (current.role.value !== 'user') throw new AuthError('FORBIDDEN');
     const user = User.fromPrimitives({ id: id.value, email: current.email.value,
       passwordHash: current.passwordHash.value, createdAt: current.createdAt.value,
-      role: current.role.value, status: current.status, ...profile, onboardingCompletedAt: new Date() });
+      role: current.role.value, status: current.status, ...profile, avatarKey: current.avatarKey, onboardingCompletedAt: new Date() });
     this.users.set(id.value, user);
     return user;
   }
@@ -74,11 +74,28 @@ export class InMemoryUserRepository implements UserRepository {
       id: id.value, email: changes.email?.toLookupValue() ?? current.email.value,
       passwordHash: changes.passwordHash?.value ?? current.passwordHash.value,
       createdAt: current.createdAt.value, role: current.role.value, status: current.status,
-      displayName: current.profile.displayName, bio: current.profile.bio,
+      displayName: current.profile.displayName, bio: current.profile.bio, avatarKey: current.avatarKey,
       onboardingCompletedAt: current.profile.completed ? new Date() : null,
     });
     this.users.set(id.value, user);
     return user;
+  }
+
+  async setAvatar(id: UserId, key: string | null) {
+    const current = this.users.get(id.value);
+    if (!current) return null;
+    if (current.status !== 'active') throw new AuthError('UNAUTHORIZED');
+    if (current.role.value !== 'user') throw new AuthError('FORBIDDEN');
+    const user = User.fromPrimitives({ id: id.value, email: current.email.value, passwordHash: current.passwordHash.value,
+      createdAt: current.createdAt.value, role: current.role.value, status: current.status,
+      displayName: current.profile.displayName, bio: current.profile.bio, avatarKey: key,
+      onboardingCompletedAt: current.profile.completed ? new Date() : null });
+    this.users.set(id.value, user);
+    return { user, previous: current.avatarKey };
+  }
+
+  async hasAvatar(key: string) {
+    return [...this.users.values()].some(user => user.avatarKey === key && user.status === 'active');
   }
 
   async delete(id: UserId): Promise<boolean> {

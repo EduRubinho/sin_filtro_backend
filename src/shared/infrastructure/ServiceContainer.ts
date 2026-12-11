@@ -24,6 +24,9 @@ import { UserGetAll } from '../../user/application/UserGetAll.ts';
 import { UserGetOneById } from '../../user/application/UserGetOneById.ts';
 import { UserEdit } from '../../user/application/UserEdit.ts';
 import { UserDelete } from '../../user/application/UserDelete.ts';
+import { UserAvatarManage } from '../../user/application/UserAvatarManage.ts';
+import type { PhotoStorage } from '../../album/domain/Album.ts';
+import type { AvatarProcessor } from '../../user/domain/UserAvatar.ts';
 import type { UserRepository } from '../../user/domain/UserRepository.ts';
 import type { PasswordVerifier } from '../../user/domain/PasswordVerifier.ts';
 import type { PasswordHasher } from '../../user/domain/PasswordHasher.ts';
@@ -49,9 +52,10 @@ export class ServiceContainer {
   getPublicProfile: UserGetPublicProfile;
     edit: UserEdit;
     delete: UserDelete;
+    avatar?: UserAvatarManage;
   };
 
-  constructor(users: UserRepository, passwords: PasswordVerifier & PasswordHasher, sessions: SessionRepository) {
+  constructor(users: UserRepository, passwords: PasswordVerifier & PasswordHasher, sessions: SessionRepository, avatars?: { storage: PhotoStorage; images: AvatarProcessor }) {
     this.user = {
       register: new UserRegister(users, passwords, sessions),
       updateProfile: new UserUpdateProfile(users, sessions),
@@ -64,6 +68,7 @@ export class ServiceContainer {
       getPublicProfile: new UserGetPublicProfile(users),
       edit: new UserEdit(users, passwords, sessions),
       delete: new UserDelete(users, sessions),
+      ...(avatars ? { avatar: new UserAvatarManage(users, sessions, avatars.storage, avatars.images) } : {}),
     };
   }
 }
@@ -74,11 +79,11 @@ export async function createServiceContainer(config: AppConfig) {
     const users = new PostgresUserRepository(pool);
     await pool.query('SELECT 1');
     await users.findByEmail(new UserEmail('schema-check@invalid.example'));
-    const container = new ServiceContainer(users, await scryptPasswords(), memorySessions());
+    const storage = createPhotoStorage(), sharpImages = new SharpImages();
+    const container = new ServiceContainer(users, await scryptPasswords(), memorySessions(), { storage, images: sharpImages });
     const events = new EventManagement(new PostgresEventRepository(pool));
     const chats = new ActivityChat(new PostgresChatRepository(pool));
     const attendance = new ActivityAttendance(new PostgresAttendanceRepository(pool, new AttendancePin(config.attendancePinSecret)));
-    const storage = createPhotoStorage(), sharpImages = new SharpImages();
     const albums = new Albums(new PostgresAlbumRepository(pool), storage, sharpImages);
     // Mismo almacenamiento privado, tablas separadas: las imágenes de presentación nunca son fotos del álbum.
     const activityImages = new ActivityImages(new PostgresActivityImageRepository(pool), storage, sharpImages);

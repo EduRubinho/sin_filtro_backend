@@ -1,5 +1,6 @@
 import { MAP_PAGE_SIZE, type MapSearch, type MapActivity, type MapActivities } from '../domain/MapActivity.ts';
 import { activityImageUrl } from '../domain/ActivityImage.ts';
+import { avatarUrl } from '../../user/domain/UserAvatar.ts';
 import type { Pool, PoolClient } from 'pg';
 import type { EventRepository } from '../domain/EventRepository.ts';
 import { patchEventInput, patchOwnedEventInput, type ActivityDetail, type ActivityParticipant, type Event, type EventInput } from '../domain/Event.ts';
@@ -133,16 +134,17 @@ export class PostgresEventRepository implements EventRepository {
       WHERE id=$1 AND deleted_at IS NULL AND (status <> 'draft' OR organizer_id=$2)`, [id, viewerId]);
     if (!result.rows[0]) return null;
     const event = map(result.rows[0]);
-    const people = await client.query<{ id: string; displayName: string; joinedAt: Date }>(`
+    const people = await client.query<{ id: string; displayName: string; avatarKey: string | null; joinedAt: Date }>(`
       SELECT u.id::text, COALESCE(NULLIF(BTRIM(u.display_name),''), split_part(u.email,'@',1)) AS "displayName",
-        p.joined_at AS "joinedAt"
+        u.avatar_storage_key AS "avatarKey", p.joined_at AS "joinedAt"
       FROM public.activity_participants p JOIN public.users u ON u.id=p.user_id
       WHERE p.activity_id=$1 AND p.status='joined' AND p.user_id <> $2
       ORDER BY p.joined_at, p.user_id`, [id, event.organizerId]);
-    const organizer = await client.query<{ id: string; displayName: string }>(`
-      SELECT u.id::text, COALESCE(NULLIF(BTRIM(u.display_name),''), split_part(u.email,'@',1)) AS "displayName"
+    const organizer = await client.query<{ id: string; displayName: string; avatarKey: string | null }>(`
+      SELECT u.id::text, COALESCE(NULLIF(BTRIM(u.display_name),''), split_part(u.email,'@',1)) AS "displayName",
+        u.avatar_storage_key AS "avatarKey"
       FROM public.activities a JOIN public.users u ON u.id=a.organizer_id WHERE a.id=$1`, [id]);
-    const participants = people.rows.map(person => ({ ...person, joinedAt: person.joinedAt.toISOString() }));
+    const participants = people.rows.map(({ avatarKey, ...person }) => ({ ...person, avatarUrl: avatarUrl(avatarKey), joinedAt: person.joinedAt.toISOString() }));
     const participantCount = participants.length;
     const membership = await client.query<{ status: string; validated: boolean; chatAvailable: boolean; unreadCount: number }>(`
       SELECT p.status, (p.status<>'removed' AND p.attendance_validated_at IS NOT NULL AND p.attendance_revoked_at IS NULL) AS validated,
@@ -172,7 +174,7 @@ export class PostgresEventRepository implements EventRepository {
       images: images.rows.map(image => ({ id: image.id, url: activityImageUrl(image.storageKey), thumbUrl: activityImageUrl(image.thumbKey), width: image.width, height: image.height })),
       chat: { available: isMember && !!member?.chatAvailable && event.status !== 'draft', readOnly: event.status !== 'published', unreadCount: isMember ? member.unreadCount : 0 },
       review: { canReview: event.status === 'completed' && validated && !isOrganizer, mine: mine.rows[0] ?? null },
-      organizer: { id: organizer.rows[0].id, displayName: organizer.rows[0].displayName }, participants, participantCount,
+      organizer: { id: organizer.rows[0].id, displayName: organizer.rows[0].displayName, avatarUrl: avatarUrl(organizer.rows[0].avatarKey) }, participants, participantCount,
       availableSpots: event.capacity === null ? null : Math.max(0, event.capacity - participantCount),
       viewer: { isOrganizer, isJoined: participants.some(person => person.id === viewerId) } };
   }

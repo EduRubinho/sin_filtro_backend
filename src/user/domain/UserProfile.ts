@@ -1,6 +1,6 @@
 import { InvalidArgumentError } from '../../shared/domain/InvalidArgumentError.ts';
 export interface ProfileInput { displayName: string; bio: string }
-export interface Profile extends Omit<ProfileInput, 'displayName'> { displayName: string | null; completed: boolean }
+export interface Profile extends Omit<ProfileInput, 'displayName'> { displayName: string | null; avatarUrl: string | null; completed: boolean }
 
 export function validateProfile(input: unknown): ProfileInput {
   if (!input || typeof input !== 'object' || Array.isArray(input) ||

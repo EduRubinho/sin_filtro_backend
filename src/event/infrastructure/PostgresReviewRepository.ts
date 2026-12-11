@@ -5,13 +5,15 @@ import { EventNotFoundError } from '../domain/Event.ts';
 import type { OrganizerReview, PendingReview, ReviewInput, ReviewPage, ReviewRepository } from '../domain/Review.ts';
 import { activityImageUrl } from '../domain/ActivityImage.ts';
 import { primaryThumb } from './PostgresEventRepository.ts';
+import { avatarUrl } from '../../user/domain/UserAvatar.ts';
 
-type Row = Omit<OrganizerReview, 'createdAt' | 'reviewer'> & { createdAt: Date; reviewerId: string; reviewerName: string };
+type Row = Omit<OrganizerReview, 'createdAt' | 'reviewer'> & { createdAt: Date; reviewerId: string; reviewerName: string; reviewerAvatar: string | null };
 const select = `SELECT r.activity_id::text AS "activityId", a.title AS "activityTitle", r.rating, r.comment, r.created_at AS "createdAt",
-  u.id::text AS "reviewerId", COALESCE(NULLIF(BTRIM(u.display_name),''), 'Usuario') AS "reviewerName"
+  u.id::text AS "reviewerId", COALESCE(NULLIF(BTRIM(u.display_name),''), 'Usuario') AS "reviewerName",
+  u.avatar_storage_key AS "reviewerAvatar"
   FROM public.organizer_reviews r JOIN public.activities a ON a.id=r.activity_id JOIN public.users u ON u.id=r.reviewer_id`;
-const review = ({ reviewerId, reviewerName, createdAt, ...row }: Row): OrganizerReview =>
-  ({ ...row, createdAt: createdAt.toISOString(), reviewer: { id: reviewerId, displayName: reviewerName } });
+const review = ({ reviewerId, reviewerName, reviewerAvatar, createdAt, ...row }: Row): OrganizerReview =>
+  ({ ...row, createdAt: createdAt.toISOString(), reviewer: { id: reviewerId, displayName: reviewerName, avatarUrl: avatarUrl(reviewerAvatar) } });
 
 export class PostgresReviewRepository implements ReviewRepository {
   private readonly pool: Pool;

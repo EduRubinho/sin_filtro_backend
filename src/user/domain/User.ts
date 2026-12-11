@@ -5,6 +5,7 @@ import { UserRole } from './UserRole.ts';
 import type { Profile } from './UserProfile.ts';
 import { InvalidArgumentError } from '../../shared/domain/InvalidArgumentError.ts';
 import { UserCreatedAt } from './UserCreatedAt.ts';
+import { avatarUrl } from './UserAvatar.ts';
 
 // Identidad pública; el contrato de autenticación añade rol y perfil en AuthUser.
 export interface UserPrimitives {
@@ -19,6 +20,7 @@ export interface UserRecord extends UserPrimitives {
   status?: string;
   displayName?: string | null;
   bio?: string | null;
+  avatarKey?: string | null;
   onboardingCompletedAt?: string | Date | null;
   passwordHash: string;
   createdAt: string | Date;
@@ -32,14 +34,16 @@ export class User {
   readonly email: UserEmail;
   readonly passwordHash: UserPasswordHash;
   readonly createdAt: UserCreatedAt;
+  readonly avatarKey: string | null;
 
   constructor(id: UserId, email: UserEmail, passwordHash: UserPasswordHash, createdAt: UserCreatedAt, attributes: Partial<UserRecord> = {}) {
     this.role = new UserRole(attributes.role);
     const status = attributes.status ?? 'active';
     if (!['active', 'suspended', 'deleted'].includes(status)) throw new InvalidArgumentError('Estado inválido.');
     this.status = status as typeof this.status;
+    this.avatarKey = attributes.avatarKey ?? null;
     this.profile = { displayName: attributes.displayName ?? null, bio: attributes.bio ?? '',
-      completed: !!attributes.onboardingCompletedAt };
+      avatarUrl: avatarUrl(this.avatarKey), completed: !!attributes.onboardingCompletedAt };
     this.id = id;
     this.email = email;
     this.passwordHash = passwordHash;

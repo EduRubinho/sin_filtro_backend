@@ -16,7 +16,7 @@ export interface ChatMessage {
   activityId: string;
   body: string;
   createdAt: string;
-  sender: { id: string; displayName: string; avatarUrl: null; isOrganizer: boolean };
+  sender: { id: string; displayName: string; avatarUrl: string | null; isOrganizer: boolean };
 }
 
 export interface ChatPage {

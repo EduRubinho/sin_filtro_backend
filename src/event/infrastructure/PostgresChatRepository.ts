@@ -2,6 +2,7 @@ import type { Pool, PoolClient } from 'pg';
 import type { ChatInfo, ChatMessage, ChatPage } from '../domain/ActivityChat.ts';
 import { ChatUnavailableError } from '../domain/ActivityChat.ts';
 import type { ChatRepository } from '../domain/ChatRepository.ts';
+import { avatarUrl } from '../../user/domain/UserAvatar.ts';
 
 type AccessRow = {
   activityId: string; activityTitle: string; organizerId: string; status: string;
@@ -9,12 +10,12 @@ type AccessRow = {
 };
 type MessageRow = {
   id: string; activityId: string; body: string; createdAt: Date;
-  senderId: string; displayName: string; organizerId: string;
+  senderId: string; displayName: string; avatarKey: string | null; organizerId: string;
 };
 
 function message(row: MessageRow): ChatMessage {
   return { id: row.id, activityId: row.activityId, body: row.body, createdAt: row.createdAt.toISOString(),
-    sender: { id: row.senderId, displayName: row.displayName, avatarUrl: null, isOrganizer: row.senderId === row.organizerId } };
+    sender: { id: row.senderId, displayName: row.displayName, avatarUrl: avatarUrl(row.avatarKey), isOrganizer: row.senderId === row.organizerId } };
 }
 
 export class PostgresChatRepository implements ChatRepository {
@@ -76,7 +77,7 @@ export class PostgresChatRepository implements ChatRepository {
       const result = await client.query<MessageRow>(`SELECT message.id::text,message.activity_id::text AS "activityId",
         message.body,message.created_at AS "createdAt",sender.id::text AS "senderId",
         COALESCE(NULLIF(BTRIM(sender.display_name),''),split_part(sender.email,'@',1)) AS "displayName",
-        activity.organizer_id::text AS "organizerId"
+        sender.avatar_storage_key AS "avatarKey", activity.organizer_id::text AS "organizerId"
         FROM public.activity_messages message
         JOIN public.users sender ON sender.id=message.sender_id
         JOIN public.activities activity ON activity.id=message.activity_id
@@ -98,7 +99,7 @@ export class PostgresChatRepository implements ChatRepository {
       ) SELECT inserted.id::text,inserted.activity_id::text AS "activityId",inserted.body,
         inserted.created_at AS "createdAt",sender.id::text AS "senderId",
         COALESCE(NULLIF(BTRIM(sender.display_name),''),split_part(sender.email,'@',1)) AS "displayName",
-        activity.organizer_id::text AS "organizerId"
+        sender.avatar_storage_key AS "avatarKey", activity.organizer_id::text AS "organizerId"
         FROM inserted JOIN public.users sender ON sender.id=inserted.sender_id
         JOIN public.activities activity ON activity.id=inserted.activity_id`, [activityId, userId, body]);
       return message(result.rows[0]);
